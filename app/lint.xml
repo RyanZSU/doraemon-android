@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Adaptive icons must live in mipmap-anydpi-v26; without the v26
+         qualifier AAPT does not resolve @mipmap/ic_launcher. minSdk is 26,
+         so lint flags the qualifier as redundant even though it is required. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+</lint>

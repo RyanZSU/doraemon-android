@@ -1,0 +1,28 @@
+# Gradle
+.gradle/
+build/
+
+# 机器相关的 SDK 路径
+local.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 构建产物
+captures/
+*.apk
+*.aab
+.externalNativeBuild/
+.cxx/
+
+# 签名材料（绝不提交）
+.secrets/
+keystore.properties
+*.jks
+*.keystore

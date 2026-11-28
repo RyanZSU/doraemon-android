@@ -1,0 +1,129 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Native Android client for 「家用百宝箱」: Kotlin + Jetpack Compose, package
+`com.doraemon.toolbox`, `minSdk 26`, `compileSdk`/`targetSdk 35`. The MVP has
+register, login, home, profile and the **WIO Tracker** office-attendance
+calendar. The remaining home-screen tools are placeholders that only show a
+toast. The app is distributed by side-loading (APK to family and friends), not
+through an app store.
+
+It talks to the sibling `../doraemon-be` API using **phone + password only**
+(`/api/auth/register`, `/api/auth/password-login`, `/api/users/me`, plus the
+attendance endpoints). It does not use WeChat login, and there is no SMS
+verification. Account creation requires a single-use invite code.
+
+The backend's cross-repo contract and workspace layout are summarized in
+`../CLAUDE.md`; backend rules are in `../doraemon-be/AGENTS.md`.
+
+## Environment
+
+- **JDK 21** — Gradle 8.13 / AGP 8.9 cannot run on JDK 25.
+  `gradle.properties` pins `org.gradle.java.home=D:/Program Files/Java/jdk-21`;
+  update that line on a different machine (or remove it and set `JAVA_HOME`).
+- Android SDK platform `android-35`, build-tools `35.0.0`.
+- `local.properties` holds the machine-specific `sdk.dir` (gitignored) and
+  optionally `apiBaseUrl`.
+
+## Commands
+
+```powershell
+$env:JAVA_HOME = "D:\Program Files\Java\jdk-21"
+
+.\gradlew.bat :app:testDebugUnitTest                                      # JVM unit tests
+.\gradlew.bat :app:testDebugUnitTest --tests "com.doraemon.toolbox.ui.auth.AuthValidationTest"
+.\gradlew.bat :app:assembleDebug                                          # debug APK
+.\gradlew.bat :app:assembleRelease                                        # release APK (signed if keystore.properties exists)
+
+adb install -r app\build\outputs\apk\release\app-release.apk
+```
+
+Tests live in `app/src/test/java/...` (JUnit + kotlinx-coroutines-test):
+`ApiExecutorTest`, `AuthValidationTest`, `AuthViewModelTest`, and
+`testutil/MainDispatcherRule.kt`.
+
+## Build configuration
+
+- `BuildConfig.API_BASE_URL` is generated in `app/build.gradle.kts` from the
+  `apiBaseUrl` key in the **root** `local.properties`, defaulting to the dev App
+  Service (`https://doraemon-be-dev-...azurewebsites.net/api`). The build fails
+  via `require(...)` if it is not `https://`; the manifest also disables
+  cleartext traffic. The value must end in `/api`.
+- Dependency repositories prefer Aliyun mirrors, then Google/Maven Central.
+  Do not add per-project repositories (`FAIL_ON_PROJECT_REPOS` is set).
+- Dependencies: Retrofit + kotlinx.serialization, OkHttp, DataStore Preferences,
+  Navigation Compose, Lifecycle ViewModel Compose. There is no Hilt and no Room.
+- Release signing reads `keystore.properties` at the repo root; without it
+  `assembleRelease` produces an unsigned APK. Bump `versionCode` in
+  `app/build.gradle.kts` for every release sent to users.
+
+## Architecture
+
+```
+DoraemonApplication / MainActivity
+  └─ AppContainer (manual DI: SessionStore, Retrofit ApiClient, AuthRepository)
+       └─ DoraemonApp (SessionViewModel) ──► Loading / ConnectionError / LoggedOut / LoggedIn
+                                              LoggedOut ► AuthNav (Login, Register)
+                                              LoggedIn  ► MainNav (Home ⇄ Profile)
+```
+
+- **Manual DI**: `di/AppContainer.kt` creates the singletons. ViewModels are
+  built in Compose via `viewModelFactory { initializer { … } }`.
+- **Network**: `data/api/ApiClient` builds a Retrofit client (connect 15 s,
+  read/write 30 s to tolerate App Service F1 cold starts; BASIC logging in
+  debug). `DoraemonApi` declares the three endpoints.
+- **Envelope handling**: `data/api/ApiExecutor` unwraps `ApiEnvelope<T>`.
+  Success is `HTTP 2xx && code == 0 && data != null`; anything else throws
+  `ApiException(code, message)`, preferring the server envelope and falling
+  back to a generic message when the body cannot be parsed. UI displays these
+  messages verbatim.
+- **Session**: `SessionStore` persists `access_token` and the last
+  `UserProfile` in app-private DataStore. `AuthRepository.restoreSession()`
+  always re-validates with `GET /users/me`: `401/403/404` or `status !=
+  "active"` clears the session; network errors and `5xx` keep the token and
+  produce `ConnectionError` (retry screen), so offline users are not logged out.
+  Sign-out clears local state only — the backend JWT is stateless and expires
+  after 7 days.
+- **Auth UI**: `AuthViewModel` guards against double submits, validates locally
+  (`AuthValidation`: `^1[3-9]\d{9}$` phone, password ≥ 8, invite ≥ 4 chars,
+  nickname ≤ 64), trims input, uppercases the invite code, and sends blank
+  nicknames as `null`. `AuthComponents`/`LoginScreen`/`RegisterScreen` are the
+  Compose UI.
+- **WIO Tracker**: `data/attendance/AttendanceRepository` (`AttendanceGateway`)
+  calls `GET /attendance/{month}` and `PUT|DELETE /attendance/{date}`.
+  `ui/attendance` renders a Monday-first calendar from `buildMonthCells`, opens a
+  per-day status dialog and saves immediately. Weekdays default to home (blue),
+  weekends to holiday (gray); half-day leave also records the other half's
+  location. Calendar cells show 司/家/休/假 and a yellow cell is always a
+  half-day leave (the label is the worked half's location).
+  The backend's returned `summary` (workdays, office-equivalent days, ratio) is
+  authoritative — the client only formats it (`AttendanceFormat`). The UI calls
+  office-equivalent days **WIO**: `WIO比例` and `WIO X / 工作日 Y 天`.
+  Successful responses are also written to `FileAttendanceCache`
+  (`filesDir/attendance-cache.json`), keyed by `userId|YYYY-MM` and capped at 24
+  months. On open the ViewModel shows the cached month immediately and then
+  refreshes from the network; if the refresh fails it keeps the cache and
+  labels the error as local data. A save cancels an in-flight refresh so the
+  older GET cannot overwrite it. Cache read/write failures are swallowed, never
+  blocking the request. Because cached JSON is decoded with the same models,
+  give any new `AttendanceMonth` field a Kotlin default so old cache files still
+  decode.
+- **Profile**: `ProfileViewModel` refreshes `GET /users/me`; `ProfileScreen`
+  shows the profile and sign-out. `ui/Formatters.kt` (`maskPhone`) masks
+  phone numbers for display.
+- **Theme**: `ui/theme/Theme.kt` mirrors the mini program's color palette.
+
+## Don't
+
+- Don't add WeChat or SMS login to this client — phone + password is the
+  deliberate client-agnostic path, and the invite code is the trust gate.
+  Never treat the self-asserted phone as verified.
+- Don't change `apiBaseUrl` handling to allow HTTP or a URL without `/api`.
+- Don't commit `build/`, `local.properties`, `.secrets/`, `keystore.properties`
+  or APKs, and don't lose the contents of `.secrets/` — the release key is
+  needed for in-place upgrades.
+- Don't ship debug APKs to other people; use `assembleRelease` with the
+  configured keystore.

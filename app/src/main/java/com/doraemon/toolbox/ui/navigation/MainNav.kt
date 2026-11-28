@@ -1,17 +1,24 @@
 package com.doraemon.toolbox.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.doraemon.toolbox.data.attendance.AttendanceGateway
 import com.doraemon.toolbox.data.auth.AuthGateway
 import com.doraemon.toolbox.data.model.UserProfile
+import com.doraemon.toolbox.ui.attendance.AttendanceScreen
+import com.doraemon.toolbox.ui.attendance.AttendanceViewModel
 import com.doraemon.toolbox.ui.home.HomeScreen
 import com.doraemon.toolbox.ui.profile.ProfileScreen
 
 @Composable
 fun MainNav(
     gateway: AuthGateway,
+    attendance: AttendanceGateway,
     user: UserProfile,
     onSignOut: () -> Unit,
 ) {
@@ -22,6 +29,21 @@ fun MainNav(
             HomeScreen(
                 user = user,
                 onOpenProfile = { navController.navigate("profile") },
+                onOpenAttendance = { navController.navigate("attendance") },
+            )
+        }
+
+        composable("attendance") {
+            val attendanceViewModel: AttendanceViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        AttendanceViewModel(attendance, onSessionExpired = onSignOut)
+                    }
+                },
+            )
+            AttendanceScreen(
+                viewModel = attendanceViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
 

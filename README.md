@@ -1,13 +1,34 @@
 # doraemon-android
 
 「家用百宝箱」的 Android 客户端（个人及少量亲友使用）。原生 Kotlin + Jetpack Compose，
-当前 MVP 包含注册 / 登录 / 首页 / 我的；工具功能后续再加。
+当前已实现注册 / 登录 / 首页 / 我的，以及「WIO Tracker（回办公室统计）」工具。
 
 后端在兄弟目录 `../doraemon-be`，接口为客户端无关的手机号 + 密码：
 
 - `POST /api/auth/register`（邀请码 + 手机号 + 密码）
 - `POST /api/auth/password-login`
 - `GET /api/users/me`（Bearer JWT）
+- `GET /api/attendance/{month}`、`PUT|DELETE /api/attendance/{date}`（出勤日历，Bearer JWT）
+
+## WIO Tracker（Work In Office Tracker）
+
+首页「WIO Tracker」进入月历，点击任意日期选择当天状态，选择后立即保存到服务器（切换月份时先显示本地缓存，再在后台刷新）：
+
+- 绿色 `office`：办公室（整天）
+- 蓝色 `home`：居家办公（整天）；工作日默认值，未被改动的日子按蓝色计算
+- 灰色 `holiday`：周末 / 节假日；周末默认值，也可手动把工作日标为假期、把周末标为调休上班
+- 灰色 `leave_full`：请假全天
+- 黄色 `leave_half_*`：请假半天；需要再选择另半天在办公室（`leave_half_office`）还是居家（`leave_half_home`）
+
+统计卡显示「WIO比例」与「WIO X / 工作日 Y 天」。日历中的状态文字：`司` = 办公室，`家` = 居家，
+`休` = 周末/节假日，`假` = 请假全天；黄色格里的 `司` / `家` 表示请假半天，且另半天在办公室 / 居家。
+
+统计按**整个自然月**计算：工作日 = 办公室整天 + 居家整天 + 0.5 × 请假半天；
+**WIO**（即办公室等效天数）= 办公室整天 + 0.5 ×（半天请假且另半天在办公室）；
+WIO 比例 = WIO / 工作日。后端返回整月每一天的有效状态与统计结果，客户端只负责展示和提交修改。
+
+每月数据会缓存在 App 私有目录的 `attendance-cache.json`（按用户 + 月份隔离，最多保留 24 个月）：
+打开页面先显示缓存，再请求后端刷新；后端变慢或暂时不可用时也能先看到数据，并提示当前为本地缓存。
 
 小程序短期不发布，因此本 App 不使用微信登录，也没有短信验证码。
 
@@ -83,18 +104,20 @@ app/src/main/java/com/doraemon/toolbox/
   di/AppContainer.kt               手动依赖容器
   data/api/                        Retrofit、信封解包、错误映射
   data/auth/                       AuthRepository、SessionStore（DataStore）
+  data/attendance/                 出勤月历仓库
   data/model/                      与服务端对应的 DTO
   ui/auth/                         登录、注册、表单校验
-  ui/home/                         首页 + 6 个工具占位
+  ui/attendance/                   月历、每日状态选择、比例统计
+  ui/home/                         首页 + 工具入口（WIO Tracker 已可用）
   ui/profile/                      我的、刷新资料、退出
   ui/navigation/                   会话状态与 NavHost
   ui/theme/                        小程序同款配色
-app/src/test/                      ApiExecutor / 表单校验 / AuthViewModel 测试
+app/src/test/                      ApiExecutor / 表单校验 / AuthViewModel / 出勤与缓存测试
 ```
 
 ## 注意
 
 - 本 App 只做侧载分发，不上架应用商店，因此不涉及软著和 App 备案。
 - App Service Free (F1) 冷启动可能 10–60 秒；网络层已把读超时设为 30 秒。
-- 工具卡片目前都是「开发中」占位，点击只会弹提示。
+- 「WIO Tracker」已可用；其余工具卡片仍是「开发中」占位，点击只会弹提示。
 - 不要提交 `build/`、`local.properties`、`.secrets/`、`keystore.properties` 或任何 APK。

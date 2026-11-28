@@ -36,8 +36,8 @@ android {
         applicationId = "com.doraemon.toolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 5
+        versionName = "0.2.3"
 
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }

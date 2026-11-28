@@ -47,9 +47,17 @@ private data class ToolItem(
     val glyph: String,
     val description: String,
     val color: Color,
+    val available: Boolean = false,
 )
 
 private val TOOL_ITEMS = listOf(
+    ToolItem(
+        "WIO Tracker",
+        "🏢",
+        "月度WIO比例",
+        Color(0xFF1E6FFF),
+        available = true,
+    ),
     ToolItem("每日打卡", "✓", "记录每天的小坚持", Color(0xFF1E6FFF)),
     ToolItem("心情日记", "✎", "写下今天的心情", Color(0xFF8954E8)),
     ToolItem("待办清单", "☑", "把要做的事列出来", Color(0xFF21A675)),
@@ -62,6 +70,7 @@ private val TOOL_ITEMS = listOf(
 fun HomeScreen(
     user: UserProfile,
     onOpenProfile: () -> Unit,
+    onOpenAttendance: () -> Unit,
 ) {
     val context = LocalContext.current
     val displayName = user.nickname?.takeIf { it.isNotBlank() } ?: "百宝箱主人"
@@ -101,11 +110,15 @@ fun HomeScreen(
                                     tool = tool,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    Toast.makeText(
-                                        context,
-                                        "「${tool.name}」正在开发中",
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                                    if (tool.available) {
+                                        onOpenAttendance()
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            "「${tool.name}」正在开发中",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
                                 }
                             }
                             if (rowItems.size == 1) {
@@ -219,7 +232,7 @@ private fun ToolCard(
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    text = "开发中",
+                    text = if (tool.available) "可用" else "开发中",
                     color = tool.color,
                     fontSize = 11.sp,
                 )

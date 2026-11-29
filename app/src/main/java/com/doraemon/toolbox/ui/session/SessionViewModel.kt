@@ -47,6 +47,13 @@ class SessionViewModel(private val gateway: AuthGateway) : ViewModel() {
         _state.value = SessionState.LoggedIn(user)
     }
 
+    /** Keeps the home/profile screens in sync after a nickname update. */
+    fun updateUser(user: UserProfile) {
+        if (_state.value is SessionState.LoggedIn) {
+            _state.value = SessionState.LoggedIn(user)
+        }
+    }
+
     fun signOut() {
         viewModelScope.launch {
             gateway.signOut()

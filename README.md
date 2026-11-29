@@ -1,6 +1,6 @@
 # doraemon-android
 
-「家用百宝箱」的 Android 客户端（个人及少量亲友使用）。原生 Kotlin + Jetpack Compose，
+「叮当百宝箱」的 Android 客户端（个人及少量亲友使用）。原生 Kotlin + Jetpack Compose，
 当前已实现注册 / 登录 / 首页 / 我的，以及「WIO Tracker（回办公室统计）」和「日记（零知识加密）」两个工具。
 
 后端在兄弟目录 `../doraemon-be`，接口为客户端无关的手机号 + 密码：
@@ -122,7 +122,7 @@ app/src/main/java/com/doraemon/toolbox/
   ui/attendance/                   月历、每日状态选择、比例统计
   ui/diary/                        锁定/建钥、列表、编辑、设置与迁移
   ui/home/                         首页 + 工具入口（WIO Tracker、日记已可用）
-  ui/profile/                      我的、刷新资料、退出
+  ui/profile/                      我的、修改昵称、刷新资料、复制账号 ID、退出
   ui/navigation/                   会话状态与 NavHost
   ui/theme/                        小程序同款配色
 app/src/test/                      ApiExecutor / 表单校验 / AuthViewModel / 出勤缓存 / 日记加解密与同步测试

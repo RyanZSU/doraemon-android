@@ -1,5 +1,9 @@
 package com.doraemon.toolbox.ui.profile
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +22,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,11 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +68,7 @@ fun ProfileScreen(
     fallbackUser: UserProfile,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
+    onProfileUpdated: (UserProfile) -> Unit,
 ) {
     val profileViewModel: ProfileViewModel = viewModel(
         factory = viewModelFactory {
@@ -69,7 +78,11 @@ fun ProfileScreen(
     val state by profileViewModel.state.collectAsStateWithLifecycle()
     val user = state.user ?: fallbackUser
     val displayName = user.nickname?.takeIf { it.isNotBlank() } ?: "百宝箱主人"
+    val context = LocalContext.current
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+    var showNicknameDialog by rememberSaveable { mutableStateOf(false) }
+    var nicknameInput by rememberSaveable { mutableStateOf("") }
+    var nicknameError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(state.expired) {
         if (state.expired) {
@@ -155,11 +168,32 @@ fun ProfileScreen(
                     HorizontalDivider(color = DividerColor)
 
                     InfoRow("手机号", maskPhone(user.phone))
-                    InfoRow("昵称", user.nickname ?: "—")
+                    InfoRow(
+                        label = "昵称",
+                        value = user.nickname ?: "—",
+                        actionLabel = "修改",
+                        onAction = {
+                            nicknameInput = user.nickname ?: ""
+                            nicknameError = null
+                            showNicknameDialog = true
+                        },
+                    )
                     InfoRow("账号状态", if (user.status == "active") "正常" else "已停用")
                     InfoRow("注册时间", formatDate(user.createdAt))
                     InfoRow("最近登录", formatDate(user.lastLoginAt))
-                    InfoRow("账号 ID", user.id.take(8) + "…")
+                    InfoRow(
+                        label = "账号 ID",
+                        value = user.id.take(8) + "…",
+                        actionLabel = "复制",
+                        onAction = {
+                            copyToClipboard(context, "账号 ID", user.id)
+                            Toast.makeText(
+                                context,
+                                "账号 ID 已复制",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                    )
                 }
             }
 
@@ -212,10 +246,89 @@ fun ProfileScreen(
             },
         )
     }
+
+    if (showNicknameDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!state.updating) showNicknameDialog = false
+            },
+            title = { Text("修改昵称") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = nicknameInput,
+                        onValueChange = {
+                            nicknameInput = it
+                            nicknameError = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("昵称") },
+                        singleLine = true,
+                        enabled = !state.updating,
+                    )
+                    nicknameError?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = it,
+                            color = ErrorColor,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = nicknameInput.trim()
+                        if (trimmed.isEmpty()) {
+                            nicknameError = "昵称不能为空"
+                            return@TextButton
+                        }
+                        if (trimmed.length > 64) {
+                            nicknameError = "昵称最多 64 个字符"
+                            return@TextButton
+                        }
+                        nicknameError = null
+                        profileViewModel.updateNickname(
+                            nickname = trimmed,
+                            onSuccess = { updated ->
+                                showNicknameDialog = false
+                                onProfileUpdated(updated)
+                            },
+                            onError = { nicknameError = it },
+                        )
+                    },
+                    enabled = !state.updating,
+                ) {
+                    if (state.updating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text("保存")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showNicknameDialog = false },
+                    enabled = !state.updating,
+                ) {
+                    Text("取消")
+                }
+            },
+        )
+    }
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(
+    label: String,
+    value: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -239,5 +352,23 @@ private fun InfoRow(label: String, value: String) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = BrandPrimary,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+            )
+        }
     }
+}
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+        as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }

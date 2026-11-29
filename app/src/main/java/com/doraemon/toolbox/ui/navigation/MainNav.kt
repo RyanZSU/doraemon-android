@@ -23,6 +23,7 @@ fun MainNav(
     attendance: AttendanceGateway,
     diarySession: DiarySessionManager,
     user: UserProfile,
+    onUserUpdated: (UserProfile) -> Unit,
     onSignOut: () -> Unit,
 ) {
     val navController = rememberNavController()
@@ -64,6 +65,7 @@ fun MainNav(
                 fallbackUser = user,
                 onBack = { navController.popBackStack() },
                 onSignOut = onSignOut,
+                onProfileUpdated = onUserUpdated,
             )
         }
     }

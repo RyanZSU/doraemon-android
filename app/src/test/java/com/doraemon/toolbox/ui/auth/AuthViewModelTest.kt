@@ -103,6 +103,9 @@ class AuthViewModelTest {
 
         override suspend fun refreshProfile(): UserProfile = user
 
+        override suspend fun updateNickname(nickname: String): UserProfile =
+            user.copy(nickname = nickname)
+
         override suspend fun login(phone: String, password: String): UserProfile {
             loginCalls += 1
             loginError?.let { throw it }

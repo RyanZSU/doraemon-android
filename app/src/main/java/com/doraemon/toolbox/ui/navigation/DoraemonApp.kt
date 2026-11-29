@@ -37,6 +37,7 @@ fun DoraemonApp(container: AppContainer) {
             attendance = container.attendanceRepository,
             diarySession = container.diarySession,
             user = state.user,
+            onUserUpdated = { user -> sessionViewModel.updateUser(user) },
             onSignOut = {
                 container.diarySession.lock()
                 sessionViewModel.signOut()

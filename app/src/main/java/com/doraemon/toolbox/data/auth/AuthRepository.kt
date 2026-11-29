@@ -5,6 +5,7 @@ import com.doraemon.toolbox.data.api.ApiExecutor
 import com.doraemon.toolbox.data.api.DoraemonApi
 import com.doraemon.toolbox.data.model.PasswordLoginRequest
 import com.doraemon.toolbox.data.model.RegisterRequest
+import com.doraemon.toolbox.data.model.UpdateProfileRequest
 import com.doraemon.toolbox.data.model.UserProfile
 
 class AuthRepository(
@@ -40,6 +41,15 @@ class AuthRepository(
     override suspend fun refreshProfile(): UserProfile {
         val token = store.token() ?: throw ApiException(401, "尚未登录")
         val user = ApiExecutor.run { api.me(bearer(token)) }
+        store.saveUser(user)
+        return user
+    }
+
+    override suspend fun updateNickname(nickname: String): UserProfile {
+        val token = store.token() ?: throw ApiException(401, "尚未登录")
+        val user = ApiExecutor.run {
+            api.updateProfile(bearer(token), UpdateProfileRequest(nickname))
+        }
         store.saveUser(user)
         return user
     }

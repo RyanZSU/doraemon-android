@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Native Android client for 「家用百宝箱」: Kotlin + Jetpack Compose, package
+Native Android client for 「叮当百宝箱」: Kotlin + Jetpack Compose, package
 `com.doraemon.toolbox`, `minSdk 26`, `compileSdk`/`targetSdk 35`. The MVP has
 register, login, home, profile, the **WIO Tracker** office-attendance calendar
 and an encrypted **diary**. The remaining home-screen tools are placeholders
@@ -132,9 +132,11 @@ DoraemonApplication / MainActivity
   Tags stay in the model, encrypted files and uploads for migration/future use,
   but the editor and list no longer display or edit them. Long-pressing a row
   enters multi-select mode (tap toggles, header has batch delete).
-- **Profile**: `ProfileViewModel` refreshes `GET /users/me`; `ProfileScreen`
-  shows the profile and sign-out. `ui/Formatters.kt` (`maskPhone`) masks
-  phone numbers for display.
+- **Profile**: `ProfileViewModel` refreshes `GET /users/me` and updates the
+  nickname via `PATCH /users/me`; `ProfileScreen` shows the profile, nickname
+  edit dialog, copy-account-ID action and sign-out. Nickname changes are passed
+  back to `SessionViewModel.updateUser` so the home greeting stays in sync.
+  `ui/Formatters.kt` (`maskPhone`) masks phone numbers for display.
 - **Theme**: `ui/theme/Theme.kt` mirrors the mini program's color palette.
 
 ## Don't

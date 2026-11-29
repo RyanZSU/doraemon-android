@@ -9,6 +9,8 @@ interface AuthGateway {
 
     suspend fun refreshProfile(): UserProfile
 
+    suspend fun updateNickname(nickname: String): UserProfile
+
     suspend fun login(phone: String, password: String): UserProfile
 
     suspend fun register(

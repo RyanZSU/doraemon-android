@@ -47,3 +47,6 @@ data class PasswordLoginRequest(
     val phone: String,
     val password: String,
 )
+
+@Serializable
+data class UpdateProfileRequest(val nickname: String)

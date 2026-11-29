@@ -9,6 +9,9 @@ import com.doraemon.toolbox.data.attendance.FileAttendanceCache
 import com.doraemon.toolbox.data.auth.AuthGateway
 import com.doraemon.toolbox.data.auth.AuthRepository
 import com.doraemon.toolbox.data.auth.SessionStore
+import com.doraemon.toolbox.data.diary.DiaryKeyStorage
+import com.doraemon.toolbox.data.diary.DiaryRemoteRepository
+import com.doraemon.toolbox.data.diary.DiarySessionManager
 import java.io.File
 
 /** Manual dependency container; small enough that Hilt would be overkill. */
@@ -21,4 +24,11 @@ class AppContainer(context: Context) {
     val authRepository: AuthGateway = AuthRepository(api, sessionStore)
     val attendanceRepository: AttendanceGateway =
         AttendanceRepository(api, sessionStore, attendanceCache)
+
+    val diarySession: DiarySessionManager = DiarySessionManager(
+        appContext = context.applicationContext,
+        remote = DiaryRemoteRepository(api, sessionStore),
+        sessionStore = sessionStore,
+        keyStore = DiaryKeyStorage(context),
+    )
 }

@@ -42,12 +42,14 @@ import com.doraemon.toolbox.ui.theme.CardBackground
 import com.doraemon.toolbox.ui.theme.HeadingColor
 import com.doraemon.toolbox.ui.theme.MutedColor
 
+private enum class ToolAction { None, Attendance, Diary }
+
 private data class ToolItem(
     val name: String,
     val glyph: String,
     val description: String,
     val color: Color,
-    val available: Boolean = false,
+    val action: ToolAction = ToolAction.None,
 )
 
 private val TOOL_ITEMS = listOf(
@@ -56,10 +58,16 @@ private val TOOL_ITEMS = listOf(
         "🏢",
         "月度WIO比例",
         Color(0xFF1E6FFF),
-        available = true,
+        action = ToolAction.Attendance,
+    ),
+    ToolItem(
+        "日记",
+        "✎",
+        "记录每天好心情",
+        Color(0xFF8954E8),
+        action = ToolAction.Diary,
     ),
     ToolItem("每日打卡", "✓", "记录每天的小坚持", Color(0xFF1E6FFF)),
-    ToolItem("心情日记", "✎", "写下今天的心情", Color(0xFF8954E8)),
     ToolItem("待办清单", "☑", "把要做的事列出来", Color(0xFF21A675)),
     ToolItem("家庭记账", "¥", "记下每一笔开销", Color(0xFFE8862C)),
     ToolItem("纪念日", "♥", "重要的日子不忘记", Color(0xFFE8556B)),
@@ -71,6 +79,7 @@ fun HomeScreen(
     user: UserProfile,
     onOpenProfile: () -> Unit,
     onOpenAttendance: () -> Unit,
+    onOpenDiary: () -> Unit,
 ) {
     val context = LocalContext.current
     val displayName = user.nickname?.takeIf { it.isNotBlank() } ?: "百宝箱主人"
@@ -110,10 +119,10 @@ fun HomeScreen(
                                     tool = tool,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    if (tool.available) {
-                                        onOpenAttendance()
-                                    } else {
-                                        Toast.makeText(
+                                    when (tool.action) {
+                                        ToolAction.Attendance -> onOpenAttendance()
+                                        ToolAction.Diary -> onOpenDiary()
+                                        ToolAction.None -> Toast.makeText(
                                             context,
                                             "「${tool.name}」正在开发中",
                                             Toast.LENGTH_SHORT,
@@ -232,7 +241,7 @@ private fun ToolCard(
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    text = if (tool.available) "可用" else "开发中",
+                    text = if (tool.action != ToolAction.None) "可用" else "开发中",
                     color = tool.color,
                     fontSize = 11.sp,
                 )

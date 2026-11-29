@@ -6,15 +6,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Native Android client for 「家用百宝箱」: Kotlin + Jetpack Compose, package
 `com.doraemon.toolbox`, `minSdk 26`, `compileSdk`/`targetSdk 35`. The MVP has
-register, login, home, profile and the **WIO Tracker** office-attendance
-calendar. The remaining home-screen tools are placeholders that only show a
-toast. The app is distributed by side-loading (APK to family and friends), not
-through an app store.
+register, login, home, profile, the **WIO Tracker** office-attendance calendar
+and an encrypted **diary**. The remaining home-screen tools are placeholders
+that only show a toast. The app is distributed by side-loading (APK to family
+and friends), not through an app store.
 
 It talks to the sibling `../doraemon-be` API using **phone + password only**
 (`/api/auth/register`, `/api/auth/password-login`, `/api/users/me`, plus the
-attendance endpoints). It does not use WeChat login, and there is no SMS
-verification. Account creation requires a single-use invite code.
+attendance and diary endpoints). It does not use WeChat login, and there is no
+SMS verification. Account creation requires a single-use invite code.
 
 The backend's cross-repo contract and workspace layout are summarized in
 `../CLAUDE.md`; backend rules are in `../doraemon-be/AGENTS.md`.
@@ -27,6 +27,8 @@ The backend's cross-repo contract and workspace layout are summarized in
 - Android SDK platform `android-35`, build-tools `35.0.0`.
 - `local.properties` holds the machine-specific `sdk.dir` (gitignored) and
   optionally `apiBaseUrl`.
+- The diary requires an enrolled fingerprint or a device credential; without
+  one `BiometricPrompt` cannot unlock it.
 
 ## Commands
 
@@ -55,7 +57,9 @@ Tests live in `app/src/test/java/...` (JUnit + kotlinx-coroutines-test):
 - Dependency repositories prefer Aliyun mirrors, then Google/Maven Central.
   Do not add per-project repositories (`FAIL_ON_PROJECT_REPOS` is set).
 - Dependencies: Retrofit + kotlinx.serialization, OkHttp, DataStore Preferences,
-  Navigation Compose, Lifecycle ViewModel Compose. There is no Hilt and no Room.
+  Navigation Compose, Lifecycle ViewModel Compose, `androidx.biometric`,
+  `androidx.fragment` (FragmentActivity), and material-icons-core. There is no
+  Hilt and no Room/SQLCipher.
 - Release signing reads `keystore.properties` at the repo root; without it
   `assembleRelease` produces an unsigned APK. Bump `versionCode` in
   `app/build.gradle.kts` for every release sent to users.
@@ -111,6 +115,23 @@ DoraemonApplication / MainActivity
   blocking the request. Because cached JSON is decoded with the same models,
   give any new `AttendanceMonth` field a Kotlin default so old cache files still
   decode.
+- **Diary (zero-knowledge)**: `data/diary` owns the key lifecycle
+  (`DiarySessionManager`, `DiaryKeyStorage`, `DiaryKeystore`,
+  `DiaryBiometricPrompt`), encrypted local files (`FileDiaryStore`:
+  `filesDir/diary/<userId>/entries.enc` + `drafts.enc`), sync
+  (`DiaryRepository`/`DiaryRemoteRepository`) and old-app import
+  (`OldDiaryBackup`). The key is a random 256-bit AES-GCM key wrapped by an
+  auth-required Keystore key; the UI must make the user back it up, and
+  settings can reveal/import it. Saves are local-first; sync uploads only
+  Base64 `iv`/`payload`, and a keyCheck mismatch blocks writes. `PUT
+  /diary/vault` is create-once. Drafts debounce 600ms and flush on `ON_STOP` or
+  back. Locking is wired through `MainActivity.onStop` and
+  `DiaryFlow`'s dispose; `MainActivity` is a `FragmentActivity` and the
+  manifest handles config changes. Migration is the old app's plaintext JSON
+  export → settings import; the old SQLCipher DB cannot be read directly.
+  Tags stay in the model, encrypted files and uploads for migration/future use,
+  but the editor and list no longer display or edit them. Long-pressing a row
+  enters multi-select mode (tap toggles, header has batch delete).
 - **Profile**: `ProfileViewModel` refreshes `GET /users/me`; `ProfileScreen`
   shows the profile and sign-out. `ui/Formatters.kt` (`maskPhone`) masks
   phone numbers for display.
@@ -127,3 +148,7 @@ DoraemonApplication / MainActivity
   needed for in-place upgrades.
 - Don't ship debug APKs to other people; use `assembleRelease` with the
   configured keystore.
+- Don't log or upload the diary key, send diary plaintext to the backend, replace
+  an existing server vault, or let the user finish diary setup without the key
+  backup confirmation. The old app's export JSON is plaintext — warn the user
+  to delete it after migration.

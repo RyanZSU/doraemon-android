@@ -2,6 +2,13 @@ package com.doraemon.toolbox.data.api
 
 import com.doraemon.toolbox.data.model.ApiEnvelope
 import com.doraemon.toolbox.data.model.AttendanceMonth
+import com.doraemon.toolbox.data.model.BulkDiaryEntriesBody
+import com.doraemon.toolbox.data.model.DiaryBulkResult
+import com.doraemon.toolbox.data.model.DiaryDeleteResult
+import com.doraemon.toolbox.data.model.DiaryOverview
+import com.doraemon.toolbox.data.model.DiaryUpsertResult
+import com.doraemon.toolbox.data.model.DiaryVaultResult
+import com.doraemon.toolbox.data.model.EncryptedBlob
 import com.doraemon.toolbox.data.model.LoginResult
 import com.doraemon.toolbox.data.model.PasswordLoginRequest
 import com.doraemon.toolbox.data.model.RegisterRequest
@@ -48,4 +55,34 @@ interface DoraemonApi {
         @Header("Authorization") authorization: String,
         @Path("date") date: String,
     ): Response<ApiEnvelope<AttendanceMonth>>
+
+    @GET("diary")
+    suspend fun diaryOverview(
+        @Header("Authorization") authorization: String,
+    ): Response<ApiEnvelope<DiaryOverview>>
+
+    @PUT("diary/vault")
+    suspend fun putDiaryVault(
+        @Header("Authorization") authorization: String,
+        @Body body: EncryptedBlob,
+    ): Response<ApiEnvelope<DiaryVaultResult>>
+
+    @PUT("diary/entries")
+    suspend fun putDiaryEntries(
+        @Header("Authorization") authorization: String,
+        @Body body: BulkDiaryEntriesBody,
+    ): Response<ApiEnvelope<DiaryBulkResult>>
+
+    @PUT("diary/entries/{clientId}")
+    suspend fun putDiaryEntry(
+        @Header("Authorization") authorization: String,
+        @Path("clientId") clientId: String,
+        @Body body: EncryptedBlob,
+    ): Response<ApiEnvelope<DiaryUpsertResult>>
+
+    @DELETE("diary/entries/{clientId}")
+    suspend fun deleteDiaryEntry(
+        @Header("Authorization") authorization: String,
+        @Path("clientId") clientId: String,
+    ): Response<ApiEnvelope<DiaryDeleteResult>>
 }

@@ -35,8 +35,12 @@ fun DoraemonApp(container: AppContainer) {
         is SessionState.LoggedIn -> MainNav(
             gateway = container.authRepository,
             attendance = container.attendanceRepository,
+            diarySession = container.diarySession,
             user = state.user,
-            onSignOut = { sessionViewModel.signOut() },
+            onSignOut = {
+                container.diarySession.lock()
+                sessionViewModel.signOut()
+            },
         )
     }
 }

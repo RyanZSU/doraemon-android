@@ -9,9 +9,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.doraemon.toolbox.data.attendance.AttendanceGateway
 import com.doraemon.toolbox.data.auth.AuthGateway
+import com.doraemon.toolbox.data.diary.DiarySessionManager
 import com.doraemon.toolbox.data.model.UserProfile
 import com.doraemon.toolbox.ui.attendance.AttendanceScreen
 import com.doraemon.toolbox.ui.attendance.AttendanceViewModel
+import com.doraemon.toolbox.ui.diary.DiaryFlow
 import com.doraemon.toolbox.ui.home.HomeScreen
 import com.doraemon.toolbox.ui.profile.ProfileScreen
 
@@ -19,6 +21,7 @@ import com.doraemon.toolbox.ui.profile.ProfileScreen
 fun MainNav(
     gateway: AuthGateway,
     attendance: AttendanceGateway,
+    diarySession: DiarySessionManager,
     user: UserProfile,
     onSignOut: () -> Unit,
 ) {
@@ -30,6 +33,14 @@ fun MainNav(
                 user = user,
                 onOpenProfile = { navController.navigate("profile") },
                 onOpenAttendance = { navController.navigate("attendance") },
+                onOpenDiary = { navController.navigate("diary") },
+            )
+        }
+
+        composable("diary") {
+            DiaryFlow(
+                session = diarySession,
+                onExit = { navController.popBackStack() },
             )
         }
 

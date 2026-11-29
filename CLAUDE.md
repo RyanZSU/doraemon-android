@@ -6,9 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Native Android client for 「叮当百宝箱」: Kotlin + Jetpack Compose, package
 `com.doraemon.toolbox`, `minSdk 26`, `compileSdk`/`targetSdk 35`. The MVP has
-register, login, home, profile, the **WIO Tracker** office-attendance calendar
-and an encrypted **diary**. The remaining home-screen tools are placeholders
-that only show a toast. The app is distributed by side-loading (APK to family
+register, login, home, profile, the **WIO Tracker** office-attendance calendar,
+an encrypted **diary**, and **每日打卡** (local-first kid task check-in with a
+cloud backup). The remaining home-screen tools are placeholders that only show
+a toast. The app is distributed by side-loading (APK to family
 and friends), not through an app store.
 
 It talks to the sibling `../doraemon-be` API using **phone + password only**
@@ -44,7 +45,8 @@ adb install -r app\build\outputs\apk\release\app-release.apk
 ```
 
 Tests live in `app/src/test/java/...` (JUnit + kotlinx-coroutines-test):
-`ApiExecutorTest`, `AuthValidationTest`, `AuthViewModelTest`, and
+`ApiExecutorTest`, `AuthValidationTest`, `AuthViewModelTest`,
+`Attendance*Test`, `Diary*Test`, `Checkin*Test`, and
 `testutil/MainDispatcherRule.kt`.
 
 ## Build configuration
@@ -132,6 +134,17 @@ DoraemonApplication / MainActivity
   Tags stay in the model, encrypted files and uploads for migration/future use,
   but the editor and list no longer display or edit them. Long-pressing a row
   enters multi-select mode (tap toggles, header has batch delete).
+- **Daily check-in (local-first)**: `data/checkin` stores one account document
+  in `filesDir/checkin-data.json` (keyed by userId): kids, tasks, today's
+  check-ins, the points ledger, redemptions and the points↔minutes rule.
+  Mutations persist locally first, then upload a whole-account snapshot through
+  `CheckinRemoteRepository` (`GET|PUT /checkin`); `CheckinSyncStatus` drives the
+  backup line in the manage tab. The cloud copy is restored only when local
+  storage is empty — otherwise local wins. A seed created while the first
+  launch was offline is stored with `pendingRemoteRestore` and is not uploaded
+  until a fetch confirms whether a real backup exists, so it cannot clobber one.
+  The four tabs (今日打卡 / 换游戏 / 记录 / 管理) mirror the old mini program, and
+  clipboard import/export uses the same `kid-checkin` JSON shape.
 - **Profile**: `ProfileViewModel` refreshes `GET /users/me` and updates the
   nickname via `PATCH /users/me`; `ProfileScreen` shows the profile, nickname
   edit dialog, copy-account-ID action and sign-out. Nickname changes are passed

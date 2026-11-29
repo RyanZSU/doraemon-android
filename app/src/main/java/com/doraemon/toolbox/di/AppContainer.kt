@@ -9,6 +9,10 @@ import com.doraemon.toolbox.data.attendance.FileAttendanceCache
 import com.doraemon.toolbox.data.auth.AuthGateway
 import com.doraemon.toolbox.data.auth.AuthRepository
 import com.doraemon.toolbox.data.auth.SessionStore
+import com.doraemon.toolbox.data.checkin.CheckinGateway
+import com.doraemon.toolbox.data.checkin.CheckinRemoteRepository
+import com.doraemon.toolbox.data.checkin.CheckinRepository
+import com.doraemon.toolbox.data.checkin.FileCheckinStore
 import com.doraemon.toolbox.data.diary.DiaryKeyStorage
 import com.doraemon.toolbox.data.diary.DiaryRemoteRepository
 import com.doraemon.toolbox.data.diary.DiarySessionManager
@@ -24,6 +28,13 @@ class AppContainer(context: Context) {
     val authRepository: AuthGateway = AuthRepository(api, sessionStore)
     val attendanceRepository: AttendanceGateway =
         AttendanceRepository(api, sessionStore, attendanceCache)
+
+    /** Local-first household check-in data, backed up through `PUT /api/checkin`. */
+    val checkinRepository: CheckinGateway = CheckinRepository(
+        store = FileCheckinStore(File(context.filesDir, "checkin-data.json")),
+        remote = CheckinRemoteRepository(api, sessionStore),
+        currentUserId = { sessionStore.user()?.id },
+    )
 
     val diarySession: DiarySessionManager = DiarySessionManager(
         appContext = context.applicationContext,

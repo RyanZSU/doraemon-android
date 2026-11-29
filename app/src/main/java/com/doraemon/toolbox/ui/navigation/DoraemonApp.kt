@@ -35,6 +35,7 @@ fun DoraemonApp(container: AppContainer) {
         is SessionState.LoggedIn -> MainNav(
             gateway = container.authRepository,
             attendance = container.attendanceRepository,
+            checkin = container.checkinRepository,
             diarySession = container.diarySession,
             user = state.user,
             onUserUpdated = { user -> sessionViewModel.updateUser(user) },

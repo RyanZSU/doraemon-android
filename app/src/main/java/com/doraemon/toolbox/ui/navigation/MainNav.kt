@@ -9,10 +9,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.doraemon.toolbox.data.attendance.AttendanceGateway
 import com.doraemon.toolbox.data.auth.AuthGateway
+import com.doraemon.toolbox.data.checkin.CheckinGateway
 import com.doraemon.toolbox.data.diary.DiarySessionManager
 import com.doraemon.toolbox.data.model.UserProfile
 import com.doraemon.toolbox.ui.attendance.AttendanceScreen
 import com.doraemon.toolbox.ui.attendance.AttendanceViewModel
+import com.doraemon.toolbox.ui.checkin.CheckinScreen
+import com.doraemon.toolbox.ui.checkin.CheckinViewModel
 import com.doraemon.toolbox.ui.diary.DiaryFlow
 import com.doraemon.toolbox.ui.home.HomeScreen
 import com.doraemon.toolbox.ui.profile.ProfileScreen
@@ -21,6 +24,7 @@ import com.doraemon.toolbox.ui.profile.ProfileScreen
 fun MainNav(
     gateway: AuthGateway,
     attendance: AttendanceGateway,
+    checkin: CheckinGateway,
     diarySession: DiarySessionManager,
     user: UserProfile,
     onUserUpdated: (UserProfile) -> Unit,
@@ -34,7 +38,22 @@ fun MainNav(
                 user = user,
                 onOpenProfile = { navController.navigate("profile") },
                 onOpenAttendance = { navController.navigate("attendance") },
+                onOpenCheckin = { navController.navigate("checkin") },
                 onOpenDiary = { navController.navigate("diary") },
+            )
+        }
+
+        composable("checkin") {
+            val checkinViewModel: CheckinViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        CheckinViewModel(checkin)
+                    }
+                },
+            )
+            CheckinScreen(
+                viewModel = checkinViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
 

@@ -1,5 +1,8 @@
 package com.doraemon.toolbox.data.api
 
+import com.doraemon.toolbox.data.checkin.CheckinRemoteSnapshot
+import com.doraemon.toolbox.data.checkin.SaveCheckinBackupRequest
+import com.doraemon.toolbox.data.checkin.SaveCheckinBackupResult
 import com.doraemon.toolbox.data.model.ApiEnvelope
 import com.doraemon.toolbox.data.model.AttendanceMonth
 import com.doraemon.toolbox.data.model.BulkDiaryEntriesBody
@@ -93,4 +96,15 @@ interface DoraemonApi {
         @Header("Authorization") authorization: String,
         @Path("clientId") clientId: String,
     ): Response<ApiEnvelope<DiaryDeleteResult>>
+
+    @GET("checkin")
+    suspend fun checkinBackup(
+        @Header("Authorization") authorization: String,
+    ): Response<ApiEnvelope<CheckinRemoteSnapshot>>
+
+    @PUT("checkin")
+    suspend fun saveCheckinBackup(
+        @Header("Authorization") authorization: String,
+        @Body body: SaveCheckinBackupRequest,
+    ): Response<ApiEnvelope<SaveCheckinBackupResult>>
 }

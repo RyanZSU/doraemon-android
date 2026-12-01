@@ -12,12 +12,15 @@ import com.doraemon.toolbox.data.auth.AuthGateway
 import com.doraemon.toolbox.data.checkin.CheckinGateway
 import com.doraemon.toolbox.data.diary.DiarySessionManager
 import com.doraemon.toolbox.data.model.UserProfile
+import com.doraemon.toolbox.data.pomodoro.PomodoroController
 import com.doraemon.toolbox.ui.attendance.AttendanceScreen
 import com.doraemon.toolbox.ui.attendance.AttendanceViewModel
 import com.doraemon.toolbox.ui.checkin.CheckinScreen
 import com.doraemon.toolbox.ui.checkin.CheckinViewModel
 import com.doraemon.toolbox.ui.diary.DiaryFlow
 import com.doraemon.toolbox.ui.home.HomeScreen
+import com.doraemon.toolbox.ui.pomodoro.PomodoroScreen
+import com.doraemon.toolbox.ui.pomodoro.PomodoroViewModel
 import com.doraemon.toolbox.ui.profile.ProfileScreen
 
 @Composable
@@ -25,6 +28,7 @@ fun MainNav(
     gateway: AuthGateway,
     attendance: AttendanceGateway,
     checkin: CheckinGateway,
+    pomodoroController: PomodoroController,
     diarySession: DiarySessionManager,
     user: UserProfile,
     onUserUpdated: (UserProfile) -> Unit,
@@ -39,7 +43,22 @@ fun MainNav(
                 onOpenProfile = { navController.navigate("profile") },
                 onOpenAttendance = { navController.navigate("attendance") },
                 onOpenCheckin = { navController.navigate("checkin") },
+                onOpenPomodoro = { navController.navigate("pomodoro") },
                 onOpenDiary = { navController.navigate("diary") },
+            )
+        }
+
+        composable("pomodoro") {
+            val pomodoroViewModel: PomodoroViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        PomodoroViewModel(pomodoroController, user.id)
+                    }
+                },
+            )
+            PomodoroScreen(
+                viewModel = pomodoroViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
 

@@ -7,9 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Native Android client for 「叮当百宝箱」: Kotlin + Jetpack Compose, package
 `com.doraemon.toolbox`, `minSdk 26`, `compileSdk`/`targetSdk 35`. The MVP has
 register, login, home, profile, the **WIO Tracker** office-attendance calendar,
-an encrypted **diary**, and **每日打卡** (local-first kid task check-in with a
-cloud backup). The remaining home-screen tools are placeholders that only show
-a toast. The app is distributed by side-loading (APK to family
+an encrypted **diary**, **每日打卡** (local-first kid task check-in with a cloud
+backup), and **番茄钟** (a background Pomodoro timer with a cloud backup of
+settings/history). The remaining home-screen tools are placeholders that only
+show a toast. The app is distributed by side-loading (APK to family
 and friends), not through an app store.
 
 It talks to the sibling `../doraemon-be` API using **phone + password only**
@@ -46,7 +47,7 @@ adb install -r app\build\outputs\apk\release\app-release.apk
 
 Tests live in `app/src/test/java/...` (JUnit + kotlinx-coroutines-test):
 `ApiExecutorTest`, `AuthValidationTest`, `AuthViewModelTest`,
-`Attendance*Test`, `Diary*Test`, `Checkin*Test`, and
+`Attendance*Test`, `Diary*Test`, `Checkin*Test`, `Pomodoro*Test`, and
 `testutil/MainDispatcherRule.kt`.
 
 ## Build configuration
@@ -71,11 +72,11 @@ Tests live in `app/src/test/java/...` (JUnit + kotlinx-coroutines-test):
 ```
 DoraemonApplication / MainActivity
   └─ AppContainer (manual DI: SessionStore, Retrofit ApiClient, Auth, Attendance,
-     Check-in, Diary)
+     Check-in, Pomodoro, Diary)
        └─ DoraemonApp (SessionViewModel) ──► Loading / ConnectionError / LoggedOut / LoggedIn
                                               LoggedOut ► AuthNav (Login, Register)
                                               LoggedIn  ► MainNav (Home, Profile,
-                                                          WIO Tracker, 每日打卡, Diary)
+                                                          WIO Tracker, 每日打卡, 番茄钟, Diary)
 ```
 
 - **Manual DI**: `di/AppContainer.kt` creates the singletons. ViewModels are
@@ -153,6 +154,23 @@ DoraemonApplication / MainActivity
   `CheckinFormat.buildDayView` merges current tasks with historical rows for
   deleted tasks, and backfilled rows are detected by comparing the recording
   day with the record's date. Redemptions remain same-day only.
+- **Pomodoro (background timer)**: `data/pomodoro` persists settings, completed
+  focus sessions and the active countdown in `filesDir/pomodoro-data.json`
+  (keyed by userId). Settings + completed sessions sync through
+  `GET|PUT /api/pomodoro`; the active countdown is device-local and never
+  uploaded. `PomodoroController` is an app-scoped, deadline-based state machine;
+  `PomodoroAlarmScheduler` uses an exact `AlarmManager` alarm and
+  `PomodoroAlarmReceiver` completes a phase even when the process was killed.
+  A normal low-importance notification with a system chronometer shows the live
+  countdown (no foreground service). Completion uses a high-importance channel,
+  with direct sound/vibration fallback when notifications are blocked;
+  `POST_NOTIFICATIONS`, `VIBRATE`, `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM`
+  are declared. Phase completion is idempotent via `ActiveTimer.sessionId`.
+  Missing alarms are reconciled when the app opens; a focus more than 2 hours
+  overdue is discarded instead of recorded. Sign-out pauses the active timer
+  and cancels its alarm/notification. There is no BOOT_COMPLETED receiver yet.
+  Tests cover the pure engine, repository merge/pending behavior, store,
+  controller transitions and formatters.
 - **Profile**: `ProfileViewModel` refreshes `GET /users/me` and updates the
   nickname via `PATCH /users/me`; `ProfileScreen` shows the profile, nickname
   edit dialog, copy-account-ID action and sign-out. Nickname changes are passed
@@ -175,3 +193,7 @@ DoraemonApplication / MainActivity
   an existing server vault, or let the user finish diary setup without the key
   backup confirmation. The old app's export JSON is plaintext — warn the user
   to delete it after migration.
+- Don't upload the active Pomodoro countdown, replace its exact alarm with a
+  foreground service, or drop the direct sound/vibration fallback when
+  notifications are denied. The notification channel IDs are a shipped
+  contract once a release goes out.

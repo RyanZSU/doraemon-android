@@ -18,6 +18,9 @@ import com.doraemon.toolbox.data.model.RegisterRequest
 import com.doraemon.toolbox.data.model.UpdateAttendanceRequest
 import com.doraemon.toolbox.data.model.UpdateProfileRequest
 import com.doraemon.toolbox.data.model.UserProfile
+import com.doraemon.toolbox.data.pomodoro.PomodoroRemoteSnapshot
+import com.doraemon.toolbox.data.pomodoro.SavePomodoroBackupRequest
+import com.doraemon.toolbox.data.pomodoro.SavePomodoroBackupResult
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -107,4 +110,15 @@ interface DoraemonApi {
         @Header("Authorization") authorization: String,
         @Body body: SaveCheckinBackupRequest,
     ): Response<ApiEnvelope<SaveCheckinBackupResult>>
+
+    @GET("pomodoro")
+    suspend fun pomodoroBackup(
+        @Header("Authorization") authorization: String,
+    ): Response<ApiEnvelope<PomodoroRemoteSnapshot>>
+
+    @PUT("pomodoro")
+    suspend fun savePomodoroBackup(
+        @Header("Authorization") authorization: String,
+        @Body body: SavePomodoroBackupRequest,
+    ): Response<ApiEnvelope<SavePomodoroBackupResult>>
 }

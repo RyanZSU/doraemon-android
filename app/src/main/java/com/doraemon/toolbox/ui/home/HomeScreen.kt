@@ -42,7 +42,7 @@ import com.doraemon.toolbox.ui.theme.CardBackground
 import com.doraemon.toolbox.ui.theme.HeadingColor
 import com.doraemon.toolbox.ui.theme.MutedColor
 
-private enum class ToolAction { None, Attendance, Diary, Checkin }
+private enum class ToolAction { None, Attendance, Diary, Checkin, Pomodoro }
 
 private data class ToolItem(
     val name: String,
@@ -74,6 +74,13 @@ private val TOOL_ITEMS = listOf(
         Color(0xFF1E6FFF),
         action = ToolAction.Checkin,
     ),
+    ToolItem(
+        "番茄钟",
+        "🍅",
+        "专注 25 分钟",
+        Color(0xFFE85A4F),
+        action = ToolAction.Pomodoro,
+    ),
     ToolItem("待办清单", "☑", "把要做的事列出来", Color(0xFF21A675)),
     ToolItem("家庭记账", "¥", "记下每一笔开销", Color(0xFFE8862C)),
     ToolItem("纪念日", "♥", "重要的日子不忘记", Color(0xFFE8556B)),
@@ -86,6 +93,7 @@ fun HomeScreen(
     onOpenProfile: () -> Unit,
     onOpenAttendance: () -> Unit,
     onOpenCheckin: () -> Unit,
+    onOpenPomodoro: () -> Unit,
     onOpenDiary: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,6 +137,7 @@ fun HomeScreen(
                                     when (tool.action) {
                                         ToolAction.Attendance -> onOpenAttendance()
                                         ToolAction.Checkin -> onOpenCheckin()
+                                        ToolAction.Pomodoro -> onOpenPomodoro()
                                         ToolAction.Diary -> onOpenDiary()
                                         ToolAction.None -> Toast.makeText(
                                             context,

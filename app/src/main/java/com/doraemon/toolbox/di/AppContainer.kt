@@ -16,6 +16,13 @@ import com.doraemon.toolbox.data.checkin.FileCheckinStore
 import com.doraemon.toolbox.data.diary.DiaryKeyStorage
 import com.doraemon.toolbox.data.diary.DiaryRemoteRepository
 import com.doraemon.toolbox.data.diary.DiarySessionManager
+import com.doraemon.toolbox.data.pomodoro.FilePomodoroStore
+import com.doraemon.toolbox.data.pomodoro.PomodoroController
+import com.doraemon.toolbox.data.pomodoro.PomodoroGateway
+import com.doraemon.toolbox.data.pomodoro.PomodoroRemoteRepository
+import com.doraemon.toolbox.data.pomodoro.PomodoroRepository
+import com.doraemon.toolbox.system.pomodoro.AndroidPomodoroNotifier
+import com.doraemon.toolbox.system.pomodoro.PomodoroAlarmScheduler
 import java.io.File
 
 /** Manual dependency container; small enough that Hilt would be overkill. */
@@ -41,5 +48,22 @@ class AppContainer(context: Context) {
         remote = DiaryRemoteRepository(api, sessionStore),
         sessionStore = sessionStore,
         keyStore = DiaryKeyStorage(context),
+    )
+
+    val pomodoroRepository: PomodoroGateway = PomodoroRepository(
+        store = FilePomodoroStore(File(context.filesDir, "pomodoro-data.json")),
+        remote = PomodoroRemoteRepository(api, sessionStore),
+        userIdProvider = { sessionStore.user()?.id },
+    )
+
+    private val pomodoroScheduler =
+        PomodoroAlarmScheduler(context.applicationContext)
+    private val pomodoroNotifier =
+        AndroidPomodoroNotifier(context.applicationContext)
+
+    val pomodoroController: PomodoroController = PomodoroController(
+        gateway = pomodoroRepository,
+        scheduler = pomodoroScheduler,
+        notifier = pomodoroNotifier,
     )
 }

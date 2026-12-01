@@ -2,7 +2,7 @@
 
 「叮当百宝箱」的 Android 客户端（个人及少量亲友使用）。原生 Kotlin + Jetpack Compose，
 当前已实现注册 / 登录 / 首页 / 我的，以及「WIO Tracker（回办公室统计）」「日记（零知识加密）」
-「每日打卡（儿童任务与积分换游戏时间）」三个工具。
+「每日打卡（儿童任务与积分换游戏时间）」「番茄钟（专注计时）」四个工具。
 
 后端在兄弟目录 `../doraemon-be`，接口为客户端无关的手机号 + 密码：
 
@@ -11,6 +11,7 @@
 - `GET /api/users/me`（Bearer JWT）
 - `GET /api/attendance/{month}`、`PUT|DELETE /api/attendance/{date}`（出勤日历，Bearer JWT）
 - `GET|PUT /api/checkin`（每日打卡的云端快照备份，Bearer JWT）
+- `GET|PUT /api/pomodoro`（番茄钟设置与专注记录的云端备份，Bearer JWT）
 - `GET /api/diary`、`PUT /api/diary/vault`、`PUT /api/diary/entries[/{clientId}]`、`DELETE /api/diary/entries/{clientId}`（加密日记，Bearer JWT）
 
 ## WIO Tracker（Work In Office Tracker）
@@ -51,6 +52,20 @@ WIO 比例 = WIO / 工作日。后端返回整月每一天的有效状态与统�
   回到过去可以给忘记打卡的任务「补打卡」，也可以撤销那一天的打卡记录；补录的记录显示为「补录」；
   非今天时卡片里会出现「回到今天」。
 - 今日的兑换仍只能撤销当天的记录（对应积分退回）。
+
+## 番茄钟（专注计时）
+
+首页「番茄钟」进入，单页界面：圆形倒计时、开始/暂停/重置、可选专注目标、设置、今日统计和最近记录。
+
+- 默认 25 分钟专注 / 5 分钟短休息 / 15 分钟长休息，每 4 个专注后长休息；时长和间隔可在设置中修改。
+- 支持自动开始休息（默认开）、自动开始下一个专注（默认关），以及声音/振动提醒开关。
+- **后台继续**：计时以系统精确闹钟为准，退后台/锁屏后仍会在结束时提醒；通知栏用系统 chronometer 显示实时倒计时，不需要一直保持前台服务。
+- 结束时发高优先级通知，并按设置播放声音/振动；如果通知权限被拒，接收器会直接振动/播放提示音兜底。
+- 本轮专注完成后可填写目标（最多 40 字），会写入专注记录并显示在最近记录中。
+- **本地优先**：设置、专注记录和进行中的计时状态保存在 `pomodoro-data.json`（按用户隔离）；
+  设置与已完成的专注记录通过 `GET|PUT /api/pomodoro` 云端备份，进行中的倒计时只保存在本机。
+- 换机/重装且本机无数据时自动恢复设置和历史；离线期间新增的记录会在恢复云端时按 id 合并，不会被旧备份覆盖。
+- 阶段完成提醒依赖「通知」与「精确闹钟」权限；国产 ROM 可能延迟后台闹钟，界面会提示用户检查系统设置。设备重启后闹钟会被系统清除，下次打开 App 时会补处理或重新安排。
 
 ## 日记（零知识加密）
 
@@ -138,23 +153,26 @@ app/src/main/java/com/doraemon/toolbox/
   data/auth/                       AuthRepository、SessionStore（DataStore）
   data/attendance/                 出勤月历仓库
   data/checkin/                    本地打卡文档、云端快照同步、仓库与模型
+  data/pomodoro/                   番茄钟模型、计时状态机、本地存储与云端备份
   data/diary/                      加密本地存储、Keystore/指纹、同步与迁移
-  data/model/                      与服务端对应的 DTO（打卡远程 DTO 在 data/checkin）
+  data/model/                      与服务端对应的 DTO（打卡/番茄钟远程 DTO 在各自 data 目录）
+  system/pomodoro/                 AlarmManager 调度、通知、闹钟接收器
   ui/auth/                         登录、注册、表单校验
   ui/attendance/                   月历、每日状态选择、比例统计
   ui/checkin/                      今日打卡、换游戏、记录、管理
+  ui/pomodoro/                     番茄钟计时、设置、今日统计与最近记录
   ui/diary/                        锁定/建钥、列表、编辑、设置与迁移
-  ui/home/                         首页 + 工具入口（WIO Tracker、日记、每日打卡已可用）
+  ui/home/                         首页 + 工具入口（WIO Tracker、日记、每日打卡、番茄钟已可用）
   ui/profile/                      我的、修改昵称、刷新资料、复制账号 ID、退出
   ui/navigation/                   会话状态与 NavHost
   ui/theme/                        小程序同款配色
-app/src/test/                      ApiExecutor / 表单校验 / AuthViewModel / 出勤缓存 / 打卡仓库与同步 / 日记加解密与同步测试
+app/src/test/                      ApiExecutor / 表单校验 / AuthViewModel / 出勤缓存 / 打卡仓库与同步 / 番茄钟状态机与同步 / 日记加解密与同步测试
 ```
 
 ## 注意
 
 - 本 App 只做侧载分发，不上架应用商店，因此不涉及软著和 App 备案。
 - App Service Free (F1) 冷启动可能 10–60 秒；网络层已把读超时设为 30 秒。
-- 「WIO Tracker」「日记」「每日打卡」已可用；其余工具卡片仍是「开发中」占位，点击只会弹提示。
+- 「WIO Tracker」「日记」「每日打卡」「番茄钟」已可用；其余工具卡片仍是「开发中」占位，点击只会弹提示。
 - 日记依赖设备已设置指纹或锁屏密码；密钥、旧版明文备份 JSON 都不要发给他人。
 - 不要提交 `build/`、`local.properties`、`.secrets/`、`keystore.properties` 或任何 APK。

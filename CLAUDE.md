@@ -70,17 +70,19 @@ Tests live in `app/src/test/java/...` (JUnit + kotlinx-coroutines-test):
 
 ```
 DoraemonApplication / MainActivity
-  └─ AppContainer (manual DI: SessionStore, Retrofit ApiClient, AuthRepository)
+  └─ AppContainer (manual DI: SessionStore, Retrofit ApiClient, Auth, Attendance,
+     Check-in, Diary)
        └─ DoraemonApp (SessionViewModel) ──► Loading / ConnectionError / LoggedOut / LoggedIn
                                               LoggedOut ► AuthNav (Login, Register)
-                                              LoggedIn  ► MainNav (Home ⇄ Profile)
+                                              LoggedIn  ► MainNav (Home, Profile,
+                                                          WIO Tracker, 每日打卡, Diary)
 ```
 
 - **Manual DI**: `di/AppContainer.kt` creates the singletons. ViewModels are
   built in Compose via `viewModelFactory { initializer { … } }`.
 - **Network**: `data/api/ApiClient` builds a Retrofit client (connect 15 s,
   read/write 30 s to tolerate App Service F1 cold starts; BASIC logging in
-  debug). `DoraemonApi` declares the three endpoints.
+  debug). `DoraemonApi` declares all client API endpoints.
 - **Envelope handling**: `data/api/ApiExecutor` unwraps `ApiEnvelope<T>`.
   Success is `HTTP 2xx && code == 0 && data != null`; anything else throws
   `ApiException(code, message)`, preferring the server envelope and falling
@@ -144,7 +146,13 @@ DoraemonApplication / MainActivity
   launch was offline is stored with `pendingRemoteRestore` and is not uploaded
   until a fetch confirms whether a real backup exists, so it cannot clobber one.
   The four tabs (今日打卡 / 换游戏 / 记录 / 管理) mirror the old mini program, and
-  clipboard import/export uses the same `kid-checkin` JSON shape.
+  clipboard import/export uses the same `kid-checkin` JSON shape. On the today
+  tab, tapping the date inside the hero card opens a Material date picker and
+  swiping the hero card horizontally moves between days, so the user can go
+  back to any past day to backfill a missed task or revoke a record;
+  `CheckinFormat.buildDayView` merges current tasks with historical rows for
+  deleted tasks, and backfilled rows are detected by comparing the recording
+  day with the record's date. Redemptions remain same-day only.
 - **Profile**: `ProfileViewModel` refreshes `GET /users/me` and updates the
   nickname via `PATCH /users/me`; `ProfileScreen` shows the profile, nickname
   edit dialog, copy-account-ID action and sign-out. Nickname changes are passed

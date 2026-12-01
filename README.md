@@ -1,7 +1,8 @@
 # doraemon-android
 
 「叮当百宝箱」的 Android 客户端（个人及少量亲友使用）。原生 Kotlin + Jetpack Compose，
-当前已实现注册 / 登录 / 首页 / 我的，以及「WIO Tracker（回办公室统计）」和「日记（零知识加密）」两个工具。
+当前已实现注册 / 登录 / 首页 / 我的，以及「WIO Tracker（回办公室统计）」「日记（零知识加密）」
+「每日打卡（儿童任务与积分换游戏时间）」三个工具。
 
 后端在兄弟目录 `../doraemon-be`，接口为客户端无关的手机号 + 密码：
 
@@ -9,6 +10,7 @@
 - `POST /api/auth/password-login`
 - `GET /api/users/me`（Bearer JWT）
 - `GET /api/attendance/{month}`、`PUT|DELETE /api/attendance/{date}`（出勤日历，Bearer JWT）
+- `GET|PUT /api/checkin`（每日打卡的云端快照备份，Bearer JWT）
 - `GET /api/diary`、`PUT /api/diary/vault`、`PUT /api/diary/entries[/{clientId}]`、`DELETE /api/diary/entries/{clientId}`（加密日记，Bearer JWT）
 
 ## WIO Tracker（Work In Office Tracker）
@@ -30,6 +32,25 @@ WIO 比例 = WIO / 工作日。后端返回整月每一天的有效状态与统�
 
 每月数据会缓存在 App 私有目录的 `attendance-cache.json`（按用户 + 月份隔离，最多保留 24 个月）：
 打开页面先显示缓存，再请求后端刷新；后端变慢或暂时不可用时也能先看到数据，并提示当前为本地缓存。
+
+## 每日打卡（儿童任务 + 积分换游戏时间）
+
+首页「每日打卡」进入，底部四个标签：**今日打卡 / 换游戏 / 记录 / 管理**。
+
+- 小朋友档案、任务、每日打卡、积分流水和兑换记录都保存在 App 私有目录的
+  `checkin-data.json`（按登录用户隔离）。每个小朋友的任务和积分互相独立；
+  兑换规则默认每 10 积分 = 15 分钟游戏时间，可在「管理」中修改。
+- **本地优先**：每次打卡、撤销、兑换或修改都先写本机，再自动把整份账号快照上传到
+  `PUT /api/checkin`。换机或重装且本机没有数据时，登录后自动从 `GET /api/checkin`
+  恢复；本机已有数据时以本机为准，不会用云端旧数据覆盖。
+- 首次启动如果离线，会先建立本地默认档案并标记“待对账”，确认云端状态前不会上传，
+  避免覆盖已有的真实备份。
+- 「管理 → 数据备份」显示云端备份状态，可手动「立即备份」；也支持复制备份到剪贴板 /
+  从剪贴板恢复。备份 JSON 与旧微信小程序「小谭打卡」的 `kid-checkin` 导出格式兼容。
+- 在「今日打卡」的「宝贝的今天」卡片里，点日期可打开日历选择过去某一天；左右滑动卡片可前后切换日期。
+  回到过去可以给忘记打卡的任务「补打卡」，也可以撤销那一天的打卡记录；补录的记录显示为「补录」；
+  非今天时卡片里会出现「回到今天」。
+- 今日的兑换仍只能撤销当天的记录（对应积分退回）。
 
 ## 日记（零知识加密）
 
@@ -116,22 +137,24 @@ app/src/main/java/com/doraemon/toolbox/
   data/api/                        Retrofit、信封解包、错误映射
   data/auth/                       AuthRepository、SessionStore（DataStore）
   data/attendance/                 出勤月历仓库
+  data/checkin/                    本地打卡文档、云端快照同步、仓库与模型
   data/diary/                      加密本地存储、Keystore/指纹、同步与迁移
-  data/model/                      与服务端对应的 DTO
+  data/model/                      与服务端对应的 DTO（打卡远程 DTO 在 data/checkin）
   ui/auth/                         登录、注册、表单校验
   ui/attendance/                   月历、每日状态选择、比例统计
+  ui/checkin/                      今日打卡、换游戏、记录、管理
   ui/diary/                        锁定/建钥、列表、编辑、设置与迁移
-  ui/home/                         首页 + 工具入口（WIO Tracker、日记已可用）
+  ui/home/                         首页 + 工具入口（WIO Tracker、日记、每日打卡已可用）
   ui/profile/                      我的、修改昵称、刷新资料、复制账号 ID、退出
   ui/navigation/                   会话状态与 NavHost
   ui/theme/                        小程序同款配色
-app/src/test/                      ApiExecutor / 表单校验 / AuthViewModel / 出勤缓存 / 日记加解密与同步测试
+app/src/test/                      ApiExecutor / 表单校验 / AuthViewModel / 出勤缓存 / 打卡仓库与同步 / 日记加解密与同步测试
 ```
 
 ## 注意
 
 - 本 App 只做侧载分发，不上架应用商店，因此不涉及软著和 App 备案。
 - App Service Free (F1) 冷启动可能 10–60 秒；网络层已把读超时设为 30 秒。
-- 「WIO Tracker」和「日记」已可用；其余工具卡片仍是「开发中」占位，点击只会弹提示。
+- 「WIO Tracker」「日记」「每日打卡」已可用；其余工具卡片仍是「开发中」占位，点击只会弹提示。
 - 日记依赖设备已设置指纹或锁屏密码；密钥、旧版明文备份 JSON 都不要发给他人。
 - 不要提交 `build/`、`local.properties`、`.secrets/`、`keystore.properties` 或任何 APK。

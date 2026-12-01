@@ -228,7 +228,11 @@ private fun CheckinDayCard(group: CheckinGroup) {
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = formatCheckinTime(record.createdAt),
+                            text = if (isBackfilled(record)) {
+                                "补录"
+                            } else {
+                                formatCheckinTime(record.createdAt)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedColor,
                         )

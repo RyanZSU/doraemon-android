@@ -87,11 +87,6 @@ fun CheckinHeader(onBack: () -> Unit) {
                 color = MutedColor,
             )
         }
-        Text(
-            text = "小谭打卡",
-            style = MaterialTheme.typography.bodySmall,
-            color = MutedColor,
-        )
     }
 }
 

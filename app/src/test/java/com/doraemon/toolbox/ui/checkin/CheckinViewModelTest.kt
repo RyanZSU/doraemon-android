@@ -91,6 +91,7 @@ class CheckinViewModelTest {
         var actionResult: CheckinActionResult = CheckinActionResult(initial)
         var backupStatus: CheckinSyncStatus = CheckinSyncStatus.Synced(1L)
         var lastTaskId: String? = null
+        var lastDate: String? = null
         var lastKid: Pair<String, String>? = null
 
         override suspend fun dashboard(): CheckinDashboard {
@@ -98,8 +99,12 @@ class CheckinViewModelTest {
             return initial
         }
 
-        override suspend fun checkIn(taskId: String): CheckinActionResult {
+        override suspend fun checkIn(
+            taskId: String,
+            date: String,
+        ): CheckinActionResult {
             lastTaskId = taskId
+            lastDate = date
             actionFailure?.let { throw it }
             return actionResult
         }
@@ -156,6 +161,7 @@ class CheckinViewModelTest {
         advanceUntilIdle()
 
         assertEquals("宝贝", viewModel.state.value.dashboard?.kid?.name)
+        assertEquals(LocalDate.of(2026, 11, 30), viewModel.state.value.selectedDate)
         assertFalse(viewModel.state.value.loading)
         assertNull(viewModel.state.value.error)
     }
@@ -187,6 +193,7 @@ class CheckinViewModelTest {
         advanceUntilIdle()
 
         assertEquals("task-1", gateway.lastTaskId)
+        assertEquals("2026-11-30", gateway.lastDate)
         assertEquals(5, viewModel.state.value.dashboard?.summary?.balance)
         assertEquals(listOf(CheckinEvent.Message("真棒！+5 积分")), events)
         assertFalse(viewModel.state.value.busy)
@@ -210,6 +217,44 @@ class CheckinViewModelTest {
         assertEquals(listOf(CheckinEvent.Message("今天已经打过卡啦")), events)
         assertFalse(viewModel.state.value.busy)
         job.cancel()
+    }
+
+    @Test
+    fun `can move to a past day and backfill it`() = runTest {
+        val gateway = FakeGateway(dashboard())
+        val viewModel = CheckinViewModel(gateway)
+        advanceUntilIdle()
+
+        viewModel.selectDate(LocalDate.of(2026, 11, 28))
+        assertEquals(LocalDate.of(2026, 11, 28), viewModel.state.value.selectedDate)
+
+        viewModel.checkIn("task-1")
+        advanceUntilIdle()
+
+        assertEquals("2026-11-28", gateway.lastDate)
+        assertEquals(LocalDate.of(2026, 11, 28), viewModel.state.value.selectedDate)
+    }
+
+    @Test
+    fun `cannot select a future day and can step through days`() = runTest {
+        val gateway = FakeGateway(dashboard())
+        val viewModel = CheckinViewModel(gateway)
+        advanceUntilIdle()
+
+        viewModel.selectDate(LocalDate.of(2026, 12, 1))
+        assertEquals(LocalDate.of(2026, 11, 30), viewModel.state.value.selectedDate)
+
+        viewModel.previousDay()
+        assertEquals(LocalDate.of(2026, 11, 29), viewModel.state.value.selectedDate)
+
+        viewModel.nextDay()
+        assertEquals(LocalDate.of(2026, 11, 30), viewModel.state.value.selectedDate)
+
+        viewModel.nextDay()
+        assertEquals(LocalDate.of(2026, 11, 30), viewModel.state.value.selectedDate)
+
+        viewModel.goToday()
+        assertEquals(LocalDate.of(2026, 11, 30), viewModel.state.value.selectedDate)
     }
 
     @Test

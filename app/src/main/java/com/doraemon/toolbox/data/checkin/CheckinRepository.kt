@@ -39,7 +39,7 @@ interface CheckinGateway {
 
     suspend fun deleteTask(taskId: String): CheckinActionResult
 
-    suspend fun checkIn(taskId: String): CheckinActionResult
+    suspend fun checkIn(taskId: String, date: String): CheckinActionResult
 
     suspend fun revokeCheckIn(checkinId: String): CheckinActionResult
 
@@ -242,21 +242,29 @@ class CheckinRepository(
         CheckinActionResult(buildDashboard(next, today()), "任务已删除")
     }
 
-    override suspend fun checkIn(taskId: String): CheckinActionResult = mutex.withLock {
+    override suspend fun checkIn(
+        taskId: String,
+        date: String,
+    ): CheckinActionResult = mutex.withLock {
         val userId = requireUserId()
-        val data = readData(userId)
+        val targetDate = parseCheckinDate(date)
         val today = today()
-        val date = today.toString()
+        if (targetDate.isAfter(today)) {
+            fail("不能给未来的日期打卡")
+        }
+        val dateKey = targetDate.toString()
+        val backfilled = targetDate != today
+        val data = readData(userId)
         val kidData = data.data[data.activeId] ?: KidData()
         val task = kidData.tasks.firstOrNull { it.id == taskId && it.enabled }
             ?: fail("任务不存在，请刷新后重试")
-        if (kidData.checkins.any { it.date == date && it.taskId == taskId }) {
-            fail("今天已经打过卡啦")
+        if (kidData.checkins.any { it.date == dateKey && it.taskId == taskId }) {
+            fail(if (backfilled) "这一天已经打过卡啦" else "今天已经打过卡啦")
         }
         val now = clock.millis()
         val checkin = CheckinRecord(
             id = newId("ci"),
-            date = date,
+            date = dateKey,
             taskId = task.id,
             title = task.title,
             emoji = task.emoji,
@@ -267,8 +275,8 @@ class CheckinRepository(
             id = newId("lg"),
             type = LedgerType.EARN,
             amount = task.points,
-            note = "完成「${task.title}」",
-            date = date,
+            note = if (backfilled) "补打卡「${task.title}」" else "完成「${task.title}」",
+            date = dateKey,
             createdAt = now,
             refId = checkin.id,
         )
@@ -283,7 +291,11 @@ class CheckinRepository(
         pushLatest(userId)
         CheckinActionResult(
             buildDashboard(next, today),
-            "真棒！+${task.points} 积分",
+            if (backfilled) {
+                "已补打卡，+${task.points} 积分"
+            } else {
+                "真棒！+${task.points} 积分"
+            },
         )
     }
 
@@ -291,16 +303,12 @@ class CheckinRepository(
         mutex.withLock {
             val userId = requireUserId()
             val data = readData(userId)
-            val date = today().toString()
             val kidData = data.data[data.activeId] ?: KidData()
             val index = kidData.checkins.indexOfFirst { it.id == checkinId }
             if (index == -1) {
                 fail("这条打卡记录不存在")
             }
             val checkin = kidData.checkins[index]
-            if (checkin.date != date) {
-                fail("只能撤销今天的打卡哦")
-            }
             val ledger = LedgerEntry(
                 id = newId("lg"),
                 type = LedgerType.REVOKE,
@@ -629,6 +637,9 @@ class CheckinRepository(
 
     private fun today(): LocalDate = LocalDate.now(clock)
 
+    private fun parseCheckinDate(date: String): LocalDate =
+        runCatching { LocalDate.parse(date) }.getOrElse { fail("日期格式不正确") }
+
     private fun validKidName(name: String): String {
         val clean = name.trim()
         if (clean.isEmpty()) {
@@ -787,7 +798,12 @@ class CheckinRepository(
             tasks = kidData.tasks,
             settings = data.settings,
             history = CheckinHistory(
-                checkins = kidData.checkins.sortedByDescending { it.createdAt },
+                // Date first so backfilled records stay inside their day; the
+                // recording time only orders records within the same day.
+                checkins = kidData.checkins.sortedWith(
+                    compareByDescending<CheckinRecord> { it.date }
+                        .thenByDescending { it.createdAt },
+                ),
                 ledger = kidData.ledger.sortedByDescending { it.createdAt },
                 redemptions = kidData.redemptions.sortedByDescending { it.createdAt },
             ),

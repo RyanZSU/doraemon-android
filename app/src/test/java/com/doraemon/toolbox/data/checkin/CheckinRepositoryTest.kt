@@ -192,7 +192,7 @@ class CheckinRepositoryTest {
         val task = repo.dashboard().todayTasks.first()
         advanceUntilIdle()
 
-        val result = repo.checkIn(task.id)
+        val result = repo.checkIn(task.id, "2026-11-30")
         advanceUntilIdle()
 
         assertEquals(task.points, result.dashboard.summary.balance)
@@ -200,45 +200,49 @@ class CheckinRepositoryTest {
         assertEquals("真棒！+${task.points} 积分", result.message)
         assertEquals(task.points, result.dashboard.kids.first().balance)
 
-        val error = runCatching { repo.checkIn(task.id) }.exceptionOrNull()
+        val error = runCatching {
+            repo.checkIn(task.id, "2026-11-30")
+        }.exceptionOrNull()
         assertTrue(error is CheckinException)
         assertEquals("今天已经打过卡啦", error?.message)
     }
 
     @Test
-    fun `revokes today's check-in but not an older one`() = runTest {
+    fun `can backfill a past day and revoke that record`() = runTest {
         val store = MemoryStore()
         val repo = repository(store, FakeRemote())
         val task = repo.dashboard().todayTasks.first()
-        val checked = repo.checkIn(task.id)
-        val checkinId = checked.dashboard.todayTasks.first { it.id == task.id }.checkinId
 
-        assertNotNull(checkinId)
-        val revoked = repo.revokeCheckIn(checkinId!!)
+        val backfilled = repo.checkIn(task.id, "2026-11-29")
+        advanceUntilIdle()
+
+        assertEquals(task.points, backfilled.dashboard.summary.balance)
+        assertEquals(0, backfilled.dashboard.summary.todayDone)
+        assertEquals("已补打卡，+${task.points} 积分", backfilled.message)
+        val past = backfilled.dashboard.history.checkins
+            .first { it.date == "2026-11-29" }
+        assertEquals("补打卡「${task.title}」", backfilled.dashboard.history.ledger
+            .first { it.refId == past.id }.note)
+
+        val revoked = repo.revokeCheckIn(past.id)
         assertEquals(0, revoked.dashboard.summary.balance)
+        assertTrue(revoked.dashboard.history.checkins.none { it.date == "2026-11-29" })
+    }
 
-        val stored = store.users.getValue("user-1").data
-        val kidData = stored.data.getValue(stored.activeId)
-        val past = CheckinRecord(
-            id = "ci-past",
-            date = "2026-11-29",
-            taskId = kidData.tasks.first().id,
-            title = kidData.tasks.first().title,
-            emoji = kidData.tasks.first().emoji,
-            points = kidData.tasks.first().points,
-            createdAt = 1L,
-        )
-        store.users["user-1"] = StoredCheckin(
-            stored.copy(
-                data = stored.data + (
-                    stored.activeId to kidData.copy(checkins = kidData.checkins + past)
-                    ),
-            ),
-        )
+    @Test
+    fun `rejects future and malformed check-in dates`() = runTest {
+        val repo = repository(MemoryStore(), FakeRemote())
+        val task = repo.dashboard().todayTasks.first()
 
-        val error = runCatching { repo.revokeCheckIn("ci-past") }.exceptionOrNull()
-        assertTrue(error is CheckinException)
-        assertEquals("只能撤销今天的打卡哦", error?.message)
+        val future = runCatching { repo.checkIn(task.id, "2026-12-01") }
+            .exceptionOrNull()
+        assertTrue(future is CheckinException)
+        assertEquals("不能给未来的日期打卡", future?.message)
+
+        val malformed = runCatching { repo.checkIn(task.id, "not-a-date") }
+            .exceptionOrNull()
+        assertTrue(malformed is CheckinException)
+        assertEquals("日期格式不正确", malformed?.message)
     }
 
     @Test
@@ -247,7 +251,7 @@ class CheckinRepositoryTest {
         val repo = repository(store, FakeRemote())
         var dashboard = repo.dashboard()
         dashboard.todayTasks.forEach { task ->
-            dashboard = repo.checkIn(task.id).dashboard
+            dashboard = repo.checkIn(task.id, "2026-11-30").dashboard
         }
         val balance = dashboard.summary.balance
         assertEquals(36, balance)
@@ -365,7 +369,7 @@ class CheckinRepositoryTest {
         advanceUntilIdle()
 
         remote.uploadError = RuntimeException("网络错误")
-        val result = repo.checkIn(task.id)
+        val result = repo.checkIn(task.id, "2026-11-30")
         advanceUntilIdle()
 
         assertEquals(task.points, result.dashboard.summary.balance)

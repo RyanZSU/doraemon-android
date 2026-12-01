@@ -44,7 +44,7 @@ fun CheckinScreen(
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     if (clipboard != null) {
                         clipboard.setPrimaryClip(
-                            ClipData.newPlainText("小谭打卡备份", event.json),
+                            ClipData.newPlainText("每日打卡备份", event.json),
                         )
                         Toast.makeText(context, "备份已复制到剪贴板", Toast.LENGTH_SHORT).show()
                     } else {
@@ -97,7 +97,12 @@ fun CheckinScreen(
                 when (tab) {
                     TAB_TODAY -> CheckinTodayTab(
                         dashboard = dashboard,
+                        selectedDate = state.selectedDate ?: dashboard.today,
                         busy = state.busy,
+                        onSelectDate = viewModel::selectDate,
+                        onPreviousDay = viewModel::previousDay,
+                        onNextDay = viewModel::nextDay,
+                        onGoToday = viewModel::goToday,
                         onCheckIn = viewModel::checkIn,
                         onRevoke = viewModel::revokeCheckIn,
                         onGoRewards = { tab = TAB_REWARDS },

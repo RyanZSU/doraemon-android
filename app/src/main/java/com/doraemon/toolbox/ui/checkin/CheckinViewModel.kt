@@ -6,6 +6,7 @@ import com.doraemon.toolbox.data.checkin.CheckinActionResult
 import com.doraemon.toolbox.data.checkin.CheckinDashboard
 import com.doraemon.toolbox.data.checkin.CheckinGateway
 import com.doraemon.toolbox.data.checkin.CheckinSyncStatus
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,8 @@ data class CheckinUiState(
     val error: String? = null,
     val busy: Boolean = false,
     val syncStatus: CheckinSyncStatus = CheckinSyncStatus.Idle,
+    /** The day shown on the check-in tab; past days allow backfill/revoke. */
+    val selectedDate: LocalDate? = null,
 )
 
 sealed interface CheckinEvent {
@@ -56,7 +59,15 @@ class CheckinViewModel(private val gateway: CheckinGateway) : ViewModel() {
             try {
                 val dashboard = gateway.dashboard()
                 _state.update {
-                    it.copy(loading = false, dashboard = dashboard, error = null)
+                    val selected = it.selectedDate
+                        ?.takeIf { date -> !date.isAfter(dashboard.today) }
+                        ?: dashboard.today
+                    it.copy(
+                        loading = false,
+                        dashboard = dashboard,
+                        selectedDate = selected,
+                        error = null,
+                    )
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -71,9 +82,40 @@ class CheckinViewModel(private val gateway: CheckinGateway) : ViewModel() {
         }
     }
 
+    fun selectDate(date: LocalDate) {
+        val today = _state.value.dashboard?.today ?: return
+        if (date.isAfter(today)) {
+            return
+        }
+        _state.update { it.copy(selectedDate = date) }
+    }
+
+    fun previousDay() {
+        val current = _state.value.selectedDate ?: return
+        _state.update { it.copy(selectedDate = current.minusDays(1)) }
+    }
+
+    fun nextDay() {
+        val state = _state.value
+        val current = state.selectedDate ?: return
+        val today = state.dashboard?.today ?: return
+        if (current.isBefore(today)) {
+            _state.update { it.copy(selectedDate = current.plusDays(1)) }
+        }
+    }
+
+    fun goToday() {
+        val today = _state.value.dashboard?.today ?: return
+        _state.update { it.copy(selectedDate = today) }
+    }
+
     fun switchKid(kidId: String) = runAction { gateway.switchKid(kidId) }
 
-    fun checkIn(taskId: String) = runAction { gateway.checkIn(taskId) }
+    fun checkIn(taskId: String) {
+        val dashboard = _state.value.dashboard ?: return
+        val date = _state.value.selectedDate ?: dashboard.today
+        runAction { gateway.checkIn(taskId, date.toString()) }
+    }
 
     fun revokeCheckIn(checkinId: String) = runAction { gateway.revokeCheckIn(checkinId) }
 
@@ -143,10 +185,14 @@ class CheckinViewModel(private val gateway: CheckinGateway) : ViewModel() {
             try {
                 val result = action()
                 _state.update {
+                    val selected = it.selectedDate
+                        ?.takeIf { date -> !date.isAfter(result.dashboard.today) }
+                        ?: result.dashboard.today
                     it.copy(
                         busy = false,
                         loading = false,
                         dashboard = result.dashboard,
+                        selectedDate = selected,
                         error = null,
                     )
                 }
